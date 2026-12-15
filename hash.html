@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hash & Crack Demo (with external dictionary)</title>
+  <style>
+    body {
+      background: #000;
+      color: #0f0;
+      font-family: monospace;
+      padding: 20px;
+    }
+    input, button {
+      font-size: 1.1rem;
+      margin: 6px 0;
+      padding: 6px;
+      background: #222;
+      color: #0f0;
+      border: 1px solid #0f0;
+    }
+    button { cursor: pointer; }
+    #info { margin-top: 15px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Hash & “Crack” Demo (Dictionary)</h1>
+
+  <label>Password: <input type="text" id="pwdInput" placeholder="type password"></label><br>
+  <button onclick="hashPassword()">Hash it</button>
+
+  <div id="info"></div>
+
+  <script>
+    async function sha256(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+    }
+
+    async function loadDictionary() {
+      const res = await fetch('dictionary.txt');
+      const text = await res.text();
+      // split on newline, filter out empty lines
+      return text.split(/\r?\n/).filter(Boolean);
+    }
+
+   async function hashPassword() {
+  const pwd = document.getElementById("pwdInput").value;
+  if (!pwd) {
+    alert("Enter a password first");
+    return;
+  }
+  const hash = await sha256(pwd);
+  document.getElementById("info").textContent =
+    "SHA-256 hash:\n" + hash + "\n\n";
+
+  window._targetHash = hash;
+
+  try {
+    const dict = await loadDictionary();
+    window._dict = dict;
+    console.log("Dictionary entries:", dict.length);
+  } catch (e) {
+    alert("Error loading dictionary: " + e);
+    console.error("Dictionary load failed:", e);
+    return;
+  }
+
+  const btn = document.createElement("button");
+  btn.textContent = "Try to crack it";
+  btn.onclick = tryCrack;
+  document.getElementById("info").appendChild(document.createTextNode("\n"));
+  document.getElementById("info").appendChild(btn);
+}
+
+
+    async function tryCrack() {
+      const targetHash = window._targetHash;
+      if (!targetHash) {
+        alert("No hash to crack — hash a password first.");
+        return;
+      }
+      const dict = window._dict;
+      if (!dict || dict.length === 0) {
+        alert("Dictionary not loaded / empty.");
+        return;
+      }
+
+      document.getElementById("info").textContent += "\nStarting crack…\n";
+      const start = performance.now();
+      for (let i = 0; i < dict.length; i++) {
+        const guess = dict[i];
+        const h = await sha256(guess);
+        if (h === targetHash) {
+          const elapsed = ((performance.now() - start)/1000).toFixed(3);
+          document.getElementById("info").textContent +=
+            `\n✅ Found match: ${guess}\nAttempts: ${i+1}\nTime: ${elapsed} s\n`;
+          return;
+        }
+        if ((i % 1000) === 0) {
+          // update status occasionally
+          document.getElementById("info").textContent += `Tried ${i} …\n`;
+        }
+      }
+      const elapsed = ((performance.now() - start)/1000).toFixed(3);
+      document.getElementById("info").textContent +=
+        `\n❌ No match in dictionary (tried ${dict.length} words)\nTime: ${elapsed} s`;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hash & Crack Demo (bcrypt + dictionary)</title>
+  <style>
+    body { background: #000; color: #0f0; font-family: monospace; padding: 20px; }
+    input, button { font-size: 1.2rem; margin: 6px 0; padding: 6px; background: #222; color: #0f0; border: 1px solid #0f0; }
+    button { cursor: pointer; }
+    #info, #crackerStatus { margin: 15px 0; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+
+  <h1>Hash & Crack Demo (bcrypt)</h1>
+
+  <label>Password: <input type="text" id="pwdInput" placeholder="Enter a password"></label><br>
+  <label>Cost-factor (bcrypt salt rounds): <input type="number" id="cost" value="10" min="4" max="16"></label><br>
+  <button onclick="doHash()">Hash Password</button>
+
+  <div id="info"></div>
+  <hr>
+  <h2>Cracker</h2>
+  <button onclick="startCrack()">Start Cracking (dictionary)</button>
+  <div id="crackerStatus"></div>
+
+  <!-- include bcryptjs from CDN (NEW)-->
+  <script src="https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js"></script>
+
+  <script>
+      const bcrypt = window.dcodeIO.bcrypt;
+    let storedHash = null;
+
+    async function doHash() {
+      const pwd = document.getElementById("pwdInput").value;
+      if (!pwd) {
+        alert("Enter a password first!");
+        return;
+      }
+      const cost = parseInt(document.getElementById("cost").value);
+      // generate salt + hash
+      const salt = await bcrypt.genSalt(cost);
+      storedHash = await bcrypt.hash(pwd, salt);
+      document.getElementById("info").innerText =
+        "Stored hash:\n" + storedHash + "\n\n" +
+        "Now press 'Start Cracking' to see if it can be cracked with the small dictionary.";
+    }
+
+    async function startCrack() {
+      if (!storedHash) {
+        alert("Hash a password first!");
+        return;
+      }
+      document.getElementById("crackerStatus").innerText = "Cracking… (this may take a while)";
+      const wordlist = [
+        "password","123456","letmein","qwerty","secret",
+        "admin","welcome","hello","monkey","test",
+        "password1","12345678","iloveyou","abc123","123456789"
+      ];
+      const start = performance.now();
+      for (let i = 0; i < wordlist.length; i++) {
+        const guess = wordlist[i];
+        // compare guess against hash (bcrypt compare handles salting internally)
+        const ok = await bcrypt.compare(guess, storedHash);
+        document.getElementById("crackerStatus").innerText =
+          `Trying ${i+1}/${wordlist.length} — "${guess}"`;
+        if (ok) {
+          const elapsed = ((performance.now() - start)/1000).toFixed(3);
+          document.getElementById("crackerStatus").innerText +=
+            `\n\n✅ Password cracked! → "${guess}"\nAttempts: ${i+1}\nTime: ${elapsed} s`;
+          return;
+        }
+      }
+      const elapsed = ((performance.now() - start)/1000).toFixed(3);
+      document.getElementById("crackerStatus").innerText +=
+        `\n\n❌ No match in dictionary (tried ${wordlist.length} guesses)\nTime: ${elapsed} s`;
+    }
+  </script>
+
+</body>
+</html>

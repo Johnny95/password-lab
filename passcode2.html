@@ -1,0 +1,70 @@
+<script>
+let running = false;
+let target = 0;
+let guess = 0;
+const max = 9999999;
+let attemptsPerSecond = 0;
+let lastTime = 0;
+
+function startFast() {
+    startCracker(80000);  // REAL 80k tries per second
+}
+
+function startSlow() {
+    startCracker(7000);   // REAL 7k tries per second
+}
+
+function startCracker(speed) {
+    const targetInput = document.getElementById("pin").value;
+
+    if (!/^[0-9]{7}$/.test(targetInput)) {
+        alert("Please enter a 7-digit number.");
+        return;
+    }
+
+    target = Number(targetInput);
+    guess = 0;
+    attemptsPerSecond = speed;
+    running = true;
+
+    document.getElementById("screen").textContent = "Starting attack…";
+    document.getElementById("cracked").style.display = "none";
+    document.getElementById("bar").style.width = "0%";
+
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+}
+
+function loop(currentTime) {
+    if (!running) return;
+
+    // Time since last frame in seconds
+    const delta = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+
+    // Number of attempts this frame
+    let attemptsThisFrame = Math.floor(attemptsPerSecond * delta);
+
+    for (let i = 0; i < attemptsThisFrame; i++) {
+        guess++;
+
+        if (guess === target) {
+            running = false;
+            document.getElementById("screen").textContent =
+                "Found: " + String(guess).padStart(7, "0");
+            document.getElementById("cracked").style.display = "block";
+            document.getElementById("bar").style.width = "100%";
+            return;
+        }
+    }
+
+    // Update the UI every frame (smooth)
+    document.getElementById("screen").textContent =
+        "Trying: " + String(guess).padStart(7, "0");
+
+    document.getElementById("bar").style.width =
+        ((guess / max) * 100) + "%";
+
+    requestAnimationFrame(loop);
+}
+</script>
