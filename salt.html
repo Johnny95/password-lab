@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="/manifest13.json">
+    <title>Magic Trick</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+        }
+
+        #screen {
+            width: 100vw;
+            height: 100vh;
+            background-color: black;
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+        }
+
+        /* Salt particles styling with two different sizes */
+        .salt-particle-small {
+            width: 2px;
+            height: 2px;
+            background-color: white;
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+
+        .salt-particle-large {
+            width: 3px;
+            height: 4px;
+            background-color: white;
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+
+        #reveal-shape {
+            position: absolute;
+            color: black;
+            font-size: 60vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            white-space: nowrap;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%) rotate(-90deg);
+            pointer-events: none;
+            z-index: 2;
+            opacity: 0; /* Initially hidden */
+            transition: opacity 0.5s;
+        }
+
+        #menu {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            display: none;
+            z-index: 3;
+        }
+
+        #menu-button {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: black;
+            border: none;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 3;
+        }
+        
+        #reset-button {
+            margin: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div id="screen"></div>
+    <div id="menu">
+        <button id="reset-button">Reset</button>
+        <label for="card-select">Choose a card:</label>
+        <select id="card-select">
+            <option value="2-hearts">2 of Hearts</option>
+            <option value="5-diamonds">5 of Diamonds</option>
+            <option value="7-clubs">7 of Clubs</option>
+            <option value="king-spades">King of Spades</option>
+        </select>
+    </div>
+    <button id="menu-button">Menu</button>
+
+    <script>
+        let saltVisible = false;
+        let cardRevealed = false;
+        const screen = document.getElementById('screen');
+        const menu = document.getElementById('menu');
+        const menuButton = document.getElementById('menu-button');
+        const resetButton = document.getElementById('reset-button');
+        const cardSelect = document.getElementById('card-select');
+        const numberOfSaltParticles = 4000;
+        let cardValue = '2-hearts';
+
+        // Initialize the salt effect
+        function generateSalt() {
+            for (let i = 0; i < numberOfSaltParticles; i++) {
+                const salt = document.createElement('div');
+                // Randomly assign a class for different salt sizes
+                const saltSizeClass = Math.random() > 0.5 ? 'salt-particle-small' : 'salt-particle-large';
+                salt.classList.add(saltSizeClass);
+                salt.style.left = `${Math.random() * 100}vw`;
+                salt.style.top = `${Math.random() * 100}vh`;
+                screen.appendChild(salt);
+            }
+        }
+
+        function revealCardShape() {
+            const card = document.createElement('div');
+            card.id = 'reveal-shape';
+
+            switch (cardValue) {
+                case '2-hearts':
+                    card.innerHTML = `<span>2&nbsp;</span><span>&hearts;</span>`;
+                    break;
+                case '5-diamonds':
+                    card.innerHTML = `<span>5&nbsp;</span><span>&diams;</span>`;
+                    break;
+                case '10-clubs':
+                    card.innerHTML = `<span>7&nbsp;</span><span>&clubs;</span>`;
+                    break;
+                case 'king-spades':
+                    card.innerHTML = `<span>K&nbsp;</span><span>&spades;</span>`;
+                    break;
+            }
+            screen.appendChild(card);
+        }
+
+        function showSalt() {
+            if (!saltVisible) {
+                generateSalt();
+                saltVisible = true;
+            }
+        }
+
+        function revealCard() {
+            if (!cardRevealed) {
+                const card = document.getElementById('reveal-shape');
+                if (card) {
+                    card.style.opacity = 1; // Reveal the card by changing opacity
+                } else {
+                    revealCardShape();
+                    setTimeout(() => {
+                        document.getElementById('reveal-shape').style.opacity = 1;
+                    }, 0); // Delay to ensure the element is in the DOM
+                }
+                cardRevealed = true;
+            }
+        }
+
+        function resetAll() {
+            // Clear the screen, reset flags, and hide the menu
+            const particles = document.querySelectorAll('.salt-particle-small, .salt-particle-large');
+            particles.forEach(particle => particle.remove());
+            const card = document.getElementById('reveal-shape');
+            if (card) card.remove();
+            saltVisible = false;
+            cardRevealed = false;
+            screen.style.backgroundColor = 'black';
+            menu.style.display = 'none';
+        }
+
+        function wipeAwaySalt(event) {
+            const x = event.clientX || event.touches[0].clientX;
+            const y = event.clientY || event.touches[0].clientY;
+
+            const wipe = document.createElement('div');
+            wipe.style.left = `${x - 25}px`;
+            wipe.style.top = `${y - 25}px`;
+            wipe.style.width = '50px';
+            wipe.style.height = '50px';
+            wipe.style.position = 'absolute';
+            wipe.style.backgroundColor = 'black';
+            wipe.style.borderRadius = '50%'; // Make the wipe area circular
+            screen.appendChild(wipe);
+        }
+
+        screen.addEventListener('click', () => {
+            if (!saltVisible) {
+                showSalt();
+            } else if (!cardRevealed) {
+                revealCard(); // Reveal the card on the second touch
+            }
+        });
+        screen.addEventListener('mousemove', wipeAwaySalt);
+        screen.addEventListener('touchmove', wipeAwaySalt);
+
+        screen.addEventListener('touchstart', handleTouchStart, { passive: true });
+        screen.addEventListener('touchmove', handleTouchMove, { passive: true });
+        let startY = 0;
+
+        function handleTouchStart(event) {
+            if (event.touches.length === 2) {
+                startY = event.touches[0].clientY;
+            }
+        }
+
+        function handleTouchMove(event) {
+            if (event.touches.length === 2) {
+                const currentY = event.touches[0].clientY;
+                if (startY - currentY > 100) {
+                    menu.style.display = 'block';
+                }
+            }
+        }
+
+        menuButton.addEventListener('click', () => {
+            const isMenuVisible = menu.style.display === 'block';
+            menu.style.display = isMenuVisible ? 'none' : 'block';
+        });
+
+        resetButton.addEventListener('click', resetAll);
+
+        cardSelect.addEventListener('change', (event) => {
+            cardValue = event.target.value;
+            if (cardRevealed) {
+                resetAll();
+                showSalt();
+                revealCard();
+            }
+        });
+
+        window.onload = () => {
+            document.addEventListener("touchmove", (event) => {
+                event.preventDefault();
+            }, { passive: false });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WPS PIN Bruteforce Demo</title>
+<style>
+    body {
+        background: black;
+        color: #0f0;
+        font-family: monospace;
+        padding: 20px;
+        text-align: center;
+    }
+
+    #screen {
+        border: 2px solid #0f0;
+        padding: 20px;
+        margin-top: 20px;
+        font-size: 1.4rem;
+        min-height: 80px;
+    }
+
+    #progress {
+        height: 20px;
+        width: 80%;
+        border: 2px solid #0f0;
+        margin: 20px auto;
+        position: relative;
+    }
+    #bar {
+        background: #0f0;
+        height: 100%;
+        width: 0%;
+    }
+
+    #cracked {
+        display: none;
+        font-size: 2rem;
+        color: red;
+        margin-top: 20px;
+        animation: flash 0.1s infinite alternate;
+    }
+
+    @keyframes flash {
+        from { opacity: 1; }
+        to { opacity: 0; }
+    }
+
+    input {
+        font-size: 1.4rem;
+        padding: 10px;
+        width: 200px;
+    }
+
+    button {
+        padding: 10px 20px;
+        margin: 10px;
+        font-size: 1.2rem;
+        background: #0f0;
+        border: none;
+        color: black;
+        cursor: pointer;
+    }
+    
+    #speedometer {
+        margin-top: 20px;
+        font-size: 1.3rem;
+        color: #0f0;
+        opacity: 0.9;
+    }
+
+    #scanlines {
+        pointer-events: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: repeating-linear-gradient(
+            rgba(0, 255, 0, 0.03) 0px,
+            rgba(0, 255, 0, 0.03) 2px,
+            transparent 3px,
+            transparent 4px
+        );
+        z-index: 9999;
+    }
+
+    #screen {
+        animation: flicker 0.08s infinite alternate;
+    }
+
+    @keyframes flicker {
+        from { opacity: 0.9; }
+        to   { opacity: 1; }
+    }
+</style>
+</head>
+<body>
+
+<h1>Bruteforce Demo</h1>
+
+<input id="pin" maxlength="7" placeholder="Enter 7-digit code">
+<br>
+<button onclick="startFast()">FAST MODE</button>
+<button onclick="startSlow()">SLOW MODE</button>
+
+<div id="progress"><div id="bar"></div></div>
+<div id="screen">Awaiting input…</div>
+<div id="cracked">CRACKED!</div>
+<div id="speedometer">Speed: 0 attempts/sec</div>
+<div id="scanlines"></div>
+
+<script>
+let running = false;
+let target = 0;
+let guess = 0;
+
+const max = 9999999;
+let attemptsPerSecond = 0;
+
+// timing
+let lastFrameTime = 0;
+let attackStartTime = 0;
+
+// speedometer
+let lastGuess = 0;
+let speedSamples = [];
+
+// only update "Trying: XXX" occasionally
+let lastDisplayGuess = 0;
+const displayInterval = 100000; // update screen every 100k guesses
+
+function startFast() {
+    startCracker(200000000);  // 150k/sec (fast)
+}
+
+function startSlow() {
+    startCracker(150000);   // 150k/sec (slower)
+}
+
+function startCracker(speedWanted) {
+    const targetInput = document.getElementById("pin").value;
+
+    if (!/^[0-9]{7}$/.test(targetInput)) {
+        alert("Please enter a 7-digit number.");
+        return;
+    }
+
+    target = Number(targetInput);
+    guess = 0;
+    lastGuess = 0;
+    lastDisplayGuess = 0;
+    speedSamples = [];
+
+    attemptsPerSecond = speedWanted;
+    running = true;
+
+    document.getElementById("screen").textContent = "Starting attack…";
+    document.getElementById("cracked").style.display = "none";
+    document.getElementById("bar").style.width = "0%";
+    document.getElementById("speedometer").textContent = "Speed: 0 attempts/sec";
+
+    attackStartTime = performance.now();
+    lastFrameTime = performance.now();
+
+    requestAnimationFrame(loop);
+}
+
+function loop(currentTime) {
+    if (!running) return;
+
+    const delta = (currentTime - lastFrameTime) / 1000;
+    lastFrameTime = currentTime;
+
+    const attemptsThisFrame = Math.floor(attemptsPerSecond * delta);
+
+    // core cracking loop (no printing)
+    for (let i = 0; i < attemptsThisFrame; i++) {
+        guess++;
+        if (guess === target) {
+            running = false;
+
+            const elapsed = ((currentTime - attackStartTime) / 1000).toFixed(2);
+
+            document.getElementById("screen").textContent =
+                "Found: " + String(guess).padStart(7, "0") +
+                "  (in " + elapsed + " sec)";
+
+            document.getElementById("cracked").style.display = "block";
+            document.getElementById("bar").style.width = "100%";
+
+            updateSpeedometer(delta, true);
+            return;
+        }
+    }
+
+    // Update progress bar
+    document.getElementById("bar").style.width =
+        ((guess / max) * 100) + "%";
+
+    // Only update the "Trying: ..." text occasionally
+    if (guess - lastDisplayGuess >= displayInterval) {
+        document.getElementById("screen").textContent =
+            "Trying: " + String(guess).padStart(7, "0");
+        lastDisplayGuess = guess;
+    }
+
+    updateSpeedometer(delta, false);
+
+    requestAnimationFrame(loop);
+}
+
+function updateSpeedometer(delta, finalUpdate) {
+    const attemptsThisFrame = guess - lastGuess;
+    lastGuess = guess;
+
+    const instSpeed = attemptsThisFrame / delta;
+
+    if (!finalUpdate) {
+        speedSamples.push(instSpeed);
+        if (speedSamples.length > 20) speedSamples.shift();
+    }
+
+    const avg = Math.round(
+        speedSamples.reduce((a, b) => a + b, 0) / speedSamples.length || 0
+    );
+
+    document.getElementById("speedometer").textContent =
+        "Speed: " + avg.toLocaleString() + " attempts/sec";
+}
+</script>
+
+</body>
+</html>
